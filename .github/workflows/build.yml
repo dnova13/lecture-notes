@@ -1,0 +1,65 @@
+# 맥과 윈도우에서 테스트하고 설치 파일을 만든다
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+      QT_QPA_PLATFORM: offscreen
+      UV_PYTHON_PREFERENCE: only-managed  # 직접 만든 파이썬은 낮은 버전의 맥에서 돌지 않는다
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run pytest -q
+      - run: uv run pyinstaller packaging/lecture-notes.spec --noconfirm
+      - run: uv run python -m tests.synth sample.mp4
+
+      # 만든 앱으로 실제 영상을 처리해 본다. 음성 모델은 커서 받지 않는다
+      - name: 앱 확인 (맥)
+        if: runner.os == 'macOS'
+        run: |
+          "dist/Lecture Notes.app/Contents/MacOS/Lecture Notes" --self-test sample.mp4 result.md || (cat result.md; exit 1)
+          cat result.md
+          grep -q "return result" result.md
+      - name: 앱 확인 (윈도우)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process "dist/Lecture Notes/Lecture Notes.exe" -ArgumentList "--self-test sample.mp4 result.md" -Wait -PassThru
+          Get-Content result.md
+          if ($p.ExitCode -ne 0) { exit 1 }
+          if (-not (Select-String -Path result.md -SimpleMatch "return result" -Quiet)) { exit 1 }
+
+      - name: 설치 파일 (맥)
+        if: runner.os == 'macOS'
+        run: packaging/make-dmg.sh
+      - name: 설치 파일 (윈도우)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\windows.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lecture-notes-${{ runner.os }}
+          path: |
+            dist/*.dmg
+            dist/*-setup.exe
+          if-no-files-found: error
