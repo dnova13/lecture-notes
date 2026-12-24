@@ -1,0 +1,39 @@
+[project]
+name = "lecture-notes"
+version = "0.2.0"
+description = "강의 화면과 음성을 시간순 마크다운 노트로 만드는 로컬 앱"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "faster-whisper>=1.2",
+    "local-ocr",
+    "ai-selector",
+    "numpy>=2.3.5",
+    # paddleocr가 쓰는 것과 같은 패키지. 다른 opencv 패키지를 함께 설치하면 충돌한다
+    "opencv-contrib-python",
+    "yt-dlp",
+    "pyside6-essentials",
+    "pyobjc-framework-screencapturekit; sys_platform == 'darwin'",
+    "pyobjc-framework-coremedia; sys_platform == 'darwin'",
+    "pyobjc-framework-quartz; sys_platform == 'darwin'",
+    "pyobjc-framework-libdispatch; sys_platform == 'darwin'",
+    "windows-capture; sys_platform == 'win32'",
+    "soundcard; sys_platform == 'win32'",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.2.0", "pyinstaller>=6"]
+
+[tool.uv]
+package = false
+# windows-capture가 요구하는 opencv-python은 opencv-contrib-python과 같은 cv2 폴더를 덮어쓴다
+override-dependencies = ["opencv-python; sys_platform == 'never'"]
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'", "sys_platform == 'win32' and platform_machine == 'AMD64'"]
+
+[tool.uv.sources]
+ai-selector = { git = "https://github.com/dnova13/ai-benchmark", subdirectory = "ai-selector/backend" }
+local-ocr = { git = "https://github.com/dnova13/ocr-fast-api" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+filterwarnings = ["ignore::UserWarning"]

@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+# 강의 기록과 영상
+data/
+*.mp4
+*.mov
+build/
+dist/
